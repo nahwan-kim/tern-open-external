@@ -8,8 +8,9 @@
 local FOLDER_APP = "QSpace Pro"
 
 -- $1 path, $2 folder app. `~` expands to this Mac's home; a trailing :LINE[:COL] that
--- names no file is dropped. A file no app claims (`.luau`) opens in the default text
--- editor (`open -t`). Exit 3: nothing there.
+-- names no file is dropped. A folder opens in Finder when this Mac lacks the folder app
+-- (9ooniq-lab has no QSpace Pro). A file no app claims (`.luau`) opens in the default
+-- text editor (`open -t`). Exit 3: nothing there.
 local OPEN_SH = [[
 p=$1
 case $p in "~" | "~/"*) p=$HOME${p#"~"} ;; esac
@@ -18,7 +19,7 @@ if [ ! -e "$p" ]; then
 	[ -e "$q" ] || exit 3
 	p=$q
 fi
-if [ -d "$p" ]; then exec open -a "$2" "$p"; fi
+if [ -d "$p" ]; then open -a "$2" "$p" 2>/dev/null || exec open "$p"; exit 0; fi
 open "$p" 2>/dev/null || exec open -t "$p"
 ]]
 

@@ -6,7 +6,7 @@ links, web links) to open it outside Tern.
 | Click | Opens |
 | --- | --- |
 | ⌘ on a web link (`http`, `https`) | the page in the default browser |
-| ⌘ on a folder link | the folder in QSpace Pro |
+| ⌘ on a folder link | the folder in QSpace Pro, or in Finder on a Mac without QSpace Pro |
 | ⌘ on a file link | the file in its default app; a type no app claims (`.luau`) in the default text editor |
 | plain click, or any other modifier | Tern's own handling, unchanged |
 
