@@ -1,9 +1,9 @@
 --!strict
--- ⌘⌥-click on a file link in an omp surface opens it outside Tern: a folder in
--- FOLDER_APP, a file in its default app (`open`). ⌘⇧ is not used: Tern's ⇧-click extends
--- the text selection on mouse-down, before any route sees the click. Every other click,
--- web links, links in remote panes and bare paths Tern finds itself (they reach
--- route.open without the modifiers) keep Tern's built-in handling.
+-- ⌘-click on a link in an omp surface opens it outside Tern: an http(s) URL in the
+-- default browser, a folder in FOLDER_APP, a file in its default app (`open`). A plain
+-- click, every other modifier, other URL schemes (`tern-<plugin>:`, mailto:), file links
+-- in remote panes and bare paths Tern finds itself (they reach route.open without the
+-- modifiers) keep Tern's built-in handling.
 
 local FOLDER_APP = "QSpace Pro"
 
@@ -69,10 +69,27 @@ local function remote_pane(cx: WindowCx, pane: number): boolean
 	return false
 end
 
+local function report(what: string)
+	return function(r: ProcessResult, wcx: WindowCx?)
+		if r.status == 0 or not wcx then
+			return
+		end
+		if r.status == 3 then
+			wcx:toast("error", "파일을 찾지 못했어요", what)
+		else
+			wcx:toast("error", "열지 못했어요", if r.stderr ~= "" then r.stderr else what)
+		end
+	end
+end
+
 tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 	local m = link.mods
-	if not (m.cmd and m.alt) or m.shift or m.ctrl then
+	if not m.cmd or m.alt or m.shift or m.ctrl then
 		return nil
+	end
+	if link.url:match("^[Hh][Tt][Tt][Pp][Ss]?://") then
+		tern.process.run({ "/usr/bin/open", link.url }, { timeout_ms = 10000 }, report(link.url))
+		return { handled = true }
 	end
 	if remote_pane(cx, link.pane) then
 		return nil
@@ -82,16 +99,6 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 	if not path then
 		return nil
 	end
-	tern.process.run({ "/bin/sh", "-c", OPEN_SH, "sh", path, FOLDER_APP }, { timeout_ms = 10000 },
-		function(r: ProcessResult, wcx: WindowCx?)
-			if r.status == 0 or not wcx then
-				return
-			end
-			if r.status == 3 then
-				wcx:toast("error", "파일을 찾지 못했어요", path)
-			else
-				wcx:toast("error", "열지 못했어요", if r.stderr ~= "" then r.stderr else path)
-			end
-		end)
+	tern.process.run({ "/bin/sh", "-c", OPEN_SH, "sh", path, FOLDER_APP }, { timeout_ms = 10000 }, report(path))
 	return { handled = true }
 end)

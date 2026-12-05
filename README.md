@@ -1,13 +1,14 @@
 # Open External for Tern
 
-A [Tern](https://stencil.so/tern) plugin: ⌘⌥-click a file link in an agent's transcript (omp's file and
-`폴더 열기` links) to open it outside Tern.
+A [Tern](https://stencil.so/tern) plugin: ⌘-click a link in an agent's transcript (omp's file and `폴더 열기`
+links, web links) to open it outside Tern.
 
 | Click | Opens |
 | --- | --- |
-| ⌘⌥ on a folder link | the folder in QSpace Pro |
-| ⌘⌥ on a file link | the file in its default app; a type no app claims (`.luau`) in the default text editor |
-| ⌘ on any link | Tern's own handling, unchanged (a file block beside the pane) |
+| ⌘ on a web link (`http`, `https`) | the page in the default browser |
+| ⌘ on a folder link | the folder in QSpace Pro |
+| ⌘ on a file link | the file in its default app; a type no app claims (`.luau`) in the default text editor |
+| plain click, or any other modifier | Tern's own handling, unchanged |
 
 A missing path shows a "파일을 찾지 못했어요" toast. A trailing `:LINE[:COL]` that names no file is dropped.
 
@@ -24,8 +25,8 @@ To use Finder or another app for folders, change `FOLDER_APP` at the top of `win
 ## Limits
 
 - **Why not ⌘⇧:** Tern's ⇧-click extends the text selection on mouse-down, before any plugin sees the click, and
-  plugins cannot clear that selection. ⌥ is Tern's own link modifier, so ⌘⌥ takes over Tern's "⌥: open beside" for
-  file links.
+  plugins cannot clear that selection.
+- **Other schemes:** `tern-<plugin>:`, `mailto:` and other non-http URLs keep Tern's handling.
 - **Agent transcripts only:** links in omp surfaces reach `tern.route.link` with the modifiers. In a plain terminal
   grid, a simulated ⌘⌥-click on an OSC 8 link did not reach the route.
 - **Bare paths:** paths Tern detects in output by itself arrive at `route.open` without the modifiers, so they keep
