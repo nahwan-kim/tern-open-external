@@ -1,61 +1,49 @@
 --!strict
 -- ⌘-click on a link in an omp surface opens it outside Tern: an http(s) URL in the
--- default browser, a folder in FOLDER_APP, a file in its default app (`open`). A plain
--- click, every other modifier, other URL schemes (`tern-<plugin>:`, mailto:), file links
--- in remote panes and bare paths Tern finds itself (they reach route.open without the
--- modifiers) keep Tern's built-in handling.
+-- default browser, a folder in FOLDER_APP, a file in its default app (`open`), a file link
+-- with a line (`file.ts:42`) in LINE_EDITOR at that line. A link in a pane on a remote host
+-- opens this Mac's copy when it lies in a SYNCED folder. A plain click, every other modifier,
+-- other URL schemes (`tern-<plugin>:`, mailto:), remote links with no copy here and bare paths
+-- Tern finds itself (they reach route.open without the modifiers) keep Tern's built-in handling.
+
+local paths = require("./paths")
 
 local FOLDER_APP = "QSpace Pro"
 
--- $1 path, $2 folder app. `~` expands to this Mac's home; a trailing :LINE[:COL] that
--- names no file is dropped. A folder opens in Finder when this Mac lacks the folder app
--- (9ooniq-lab has no QSpace Pro). A file no app claims (`.luau`) opens in the default
--- text editor (`open -t`). Exit 3: nothing there.
+-- Opens `path:LINE[:COL]` at that line; `-g` is VS Code's flag for it (Cursor takes it too). A
+-- Mac without it opens the file in its default app, line dropped.
+local LINE_EDITOR = "/usr/local/bin/code"
+
+-- Folders Syncthing keeps alike on our Macs, relative to each home: the other host's
+-- `~/second-brain` is this Mac's `~/Documents/second-brain`. First match wins.
+local SYNCED: { paths.Synced } = {
+	{ remote = "projects/", here = "projects/" },
+	{ remote = "second-brain/", here = "Documents/second-brain/" },
+	{ remote = "Documents/second-brain/", here = "Documents/second-brain/" },
+}
+
+-- This Mac's home: $HOME, else the home the plugin's data folder lies under.
+local env_home = (tern.getenv("HOME") or ""):gsub("/+$", "")
+local HOME = if env_home ~= "" then env_home else paths.home_of(tern.plugin.data)
+
+-- $1 path, $2 folder app, $3 line editor. `~` expands to this Mac's home; a trailing
+-- :LINE[:COL] that names no file is the line to open at. A folder opens in Finder when this
+-- Mac lacks the folder app (9ooniq-lab has no QSpace Pro). A file no app claims (`.luau`)
+-- opens in the default text editor (`open -t`). Exit 3: nothing there.
 local OPEN_SH = [[
 p=$1
 case $p in "~" | "~/"*) p=$HOME${p#"~"} ;; esac
+line=
 if [ ! -e "$p" ]; then
 	q=$(printf '%s' "$p" | sed -E 's/(:[0-9]+){1,2}$//')
 	[ -e "$q" ] || exit 3
+	line=${p#"$q"}
 	p=$q
 fi
 if [ -d "$p" ]; then open -a "$2" "$p" 2>/dev/null || exec open "$p"; exit 0; fi
+if [ -n "$line" ] && [ -x "$3" ]; then exec "$3" -g "$p$line"; fi
 open "$p" 2>/dev/null || exec open -t "$p"
 ]]
-
-local function decode(s: string): string
-	return (s:gsub("%%(%x%x)", function(h: string): string
-		return string.char(tonumber(h, 16) :: number)
-	end))
-end
-
--- The local path a link names, or nil for a non-file URL.
-local function link_path(url: string, cwd: string?): string?
-	local p: string
-	if url:sub(1, 7):lower() == "file://" then
-		-- file://HOST/path: the host part (empty, localhost or this Mac's name) is dropped.
-		local rest = url:sub(8)
-		local slash = rest:find("/", 1, true)
-		if not slash then
-			return nil
-		end
-		p = decode((rest:sub(slash):gsub("[?#].*$", "")))
-	elseif url:match("^%a[%w+.-]*:") then
-		return nil -- http:, mailto:, … (a bare path never has a scheme)
-	else
-		p = url
-	end
-	if p == "" then
-		return nil
-	end
-	if p:sub(1, 1) ~= "/" and p:sub(1, 1) ~= "~" then
-		if not cwd or cwd == "" then
-			return nil
-		end
-		p = (cwd:gsub("/+$", "")) .. "/" .. p
-	end
-	return p
-end
 
 local function remote_pane(cx: WindowCx, pane: number): boolean
 	for _, h in cx.hosts:list() do
@@ -68,6 +56,23 @@ local function remote_pane(cx: WindowCx, pane: number): boolean
 		end
 	end
 	return false
+end
+
+-- This Mac's copy of a remote pane's `path`, or nil when there is none (Tern then opens the
+-- remote file itself).
+local function local_copy(path: string): string?
+	if not HOME then
+		return nil
+	end
+	local here = paths.to_local(path, HOME, SYNCED)
+	if not here then
+		return nil
+	end
+	local base = paths.split_line(here)
+	local ok, found = pcall(function(): boolean
+		return tern.fs.exists(here) or tern.fs.exists(base)
+	end)
+	return if ok and found then here else nil
 end
 
 local function report(what: string)
@@ -92,14 +97,18 @@ tern.route.link(function(link: LinkRequest, cx: WindowCx): RouteDecision?
 		tern.process.run({ "/usr/bin/open", link.url }, { timeout_ms = 10000 }, report(link.url))
 		return { handled = true }
 	end
-	if remote_pane(cx, link.pane) then
-		return nil
-	end
 	local info = cx.session:pane(link.pane)
-	local path = link_path(link.url, if info then info.cwd else nil)
+	local path = paths.link_path(link.url, if info then info.cwd else nil)
+	if path and remote_pane(cx, link.pane) then
+		path = local_copy(path)
+	end
 	if not path then
 		return nil
 	end
-	tern.process.run({ "/bin/sh", "-c", OPEN_SH, "sh", path, FOLDER_APP }, { timeout_ms = 10000 }, report(path))
+	tern.process.run(
+		{ "/bin/sh", "-c", OPEN_SH, "sh", path, FOLDER_APP, LINE_EDITOR },
+		{ timeout_ms = 10000 },
+		report(path)
+	)
 	return { handled = true }
 end)
