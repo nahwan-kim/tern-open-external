@@ -1,10 +1,11 @@
 --!strict
 -- ⌘-click on a link in an omp surface opens it outside Tern: an http(s) URL in the
 -- default browser, a folder in FOLDER_APP, a file in its default app (`open`), a file link
--- with a line (`file.ts:42`) in LINE_EDITOR at that line. A link in a pane on a remote host
--- opens this Mac's copy when it lies in a SYNCED folder. A plain click, every other modifier,
--- other URL schemes (`tern-<plugin>:`, mailto:), remote links with no copy here and bare paths
--- Tern finds itself (they reach route.open without the modifiers) keep Tern's built-in handling.
+-- with a line (`file.ts:42`) in LINE_EDITOR at that line. A link under the home of a pane on a
+-- remote host opens the same path under this Mac's home (ALIASES aside) when it is there. A plain
+-- click, every other modifier, other URL schemes (`tern-<plugin>:`, mailto:), remote links with
+-- nothing here and bare paths Tern finds itself (they reach route.open without the modifiers)
+-- keep Tern's built-in handling.
 
 local paths = require("./paths")
 
@@ -14,12 +15,10 @@ local FOLDER_APP = "QSpace Pro"
 -- Mac without it opens the file in its default app, line dropped.
 local LINE_EDITOR = "/usr/local/bin/code"
 
--- Folders Syncthing keeps alike on our Macs, relative to each home: the other host's
--- `~/second-brain` is this Mac's `~/Documents/second-brain`. First match wins.
-local SYNCED: { paths.Synced } = {
-	{ remote = "projects/", here = "projects/" },
+-- Folders that lie elsewhere under this Mac's home, relative to each home: 9ooniq-lab's
+-- `~/second-brain` is the master's `~/Documents/second-brain`. Any other path keeps its place.
+local ALIASES: { paths.Alias } = {
 	{ remote = "second-brain/", here = "Documents/second-brain/" },
-	{ remote = "Documents/second-brain/", here = "Documents/second-brain/" },
 }
 
 -- This Mac's home: $HOME, else the home the plugin's data folder lies under.
@@ -58,13 +57,13 @@ local function remote_pane(cx: WindowCx, pane: number): boolean
 	return false
 end
 
--- This Mac's copy of a remote pane's `path`, or nil when there is none (Tern then opens the
--- remote file itself).
+-- This Mac's copy of a remote pane's `path`: the same path under this Mac's home, or nil when
+-- nothing is there (Tern then opens the remote file itself).
 local function local_copy(path: string): string?
 	if not HOME then
 		return nil
 	end
-	local here = paths.to_local(path, HOME, SYNCED)
+	local here = paths.to_local(path, HOME, ALIASES)
 	if not here then
 		return nil
 	end

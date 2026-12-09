@@ -13,10 +13,11 @@ links, web links) to open it outside Tern.
 
 A missing path shows a "파일을 찾지 못했어요" toast.
 
-**Links in remote panes.** A file or folder link in a pane on a remote host opens this Mac's copy when the path
-lies in a folder Syncthing keeps alike on both machines (`SYNCED` at the top of `window.luau`: `~/projects`, and
-the other host's `~/second-brain` as this Mac's `~/Documents/second-brain`). A path outside them, or one with no
-copy here yet, keeps Tern's handling, which opens the remote file in Tern.
+**Links in remote panes.** A file or folder link under the home of a pane on a remote host opens the same path
+under this Mac's home: `/Users/lab/projects/a.ts` opens `/Users/hwan/projects/a.ts`. `ALIASES` at the top of
+`window.luau` lists folders that lie elsewhere here (the other host's `~/second-brain` is this Mac's
+`~/Documents/second-brain`). A path outside the home, or one with nothing here, keeps Tern's handling, which opens
+the remote file in Tern.
 
 ## Install
 
@@ -26,7 +27,7 @@ tern plugin install github.com/nahwan-kim/tern-open-external
 ```
 
 To use Finder or another app for folders, change `FOLDER_APP` at the top of `window.luau`; for another line-aware
-editor, `LINE_EDITOR`; for other synced folders, `SYNCED`. Then run `tern plugin reload open-external`.
+editor, `LINE_EDITOR`; for folders that lie elsewhere on this Mac, `ALIASES`. Then run `tern plugin reload open-external`.
 
 ## Limits
 
@@ -37,8 +38,9 @@ editor, `LINE_EDITOR`; for other synced folders, `SYNCED`. Then run `tern plugin
   grid, a simulated ⌘⌥-click on an OSC 8 link did not reach the route.
 - **Bare paths:** paths Tern detects in output by itself arrive at `route.open` without the modifiers, so they keep
   Tern's handling.
-- **Remote panes:** only paths under a home directory map to this Mac (`/Users/NAME/…`, `/home/NAME/…`, `~/…`);
-  another host's dotfiles and system files are not this Mac's, so they keep Tern's handling.
+- **Remote panes:** only paths under a home directory map to this Mac (`/Users/NAME/…`, `/home/NAME/…`, `~/…`),
+  dotfiles included: a remote `~/.zshrc` link opens this Mac's `~/.zshrc`. System files and `/Users/Shared` keep
+  Tern's handling.
 - macOS only (`open`).
 
 ## Develop

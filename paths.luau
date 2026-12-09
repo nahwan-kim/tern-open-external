@@ -78,36 +78,44 @@ function paths.normalize(p: string): string?
 	return out
 end
 
--- A folder Syncthing keeps on every host: `remote` under the other host's home is `here` under
--- this one's (relative to each home, a trailing `/` optional).
-export type Synced = { remote: string, here: string }
+-- A folder that lies elsewhere under this Mac's home: `remote` under the other host's home is
+-- `here` under this one's (relative to each home, a trailing `/` optional).
+export type Alias = { remote: string, here: string }
 
--- This Mac's copy of `p`, a path on another host, when it lies in one of the `synced` folders:
--- `home` is this Mac's home. Nil for a path outside them: another host's file of the same name
--- is not this one (its `~/.zshrc` is not ours). `..` is worked out first, so it cannot climb out
--- of a synced folder or a home.
-function paths.to_local(p: string, home: string, synced: { Synced }): string?
+-- `p`, a path under another host's home, moved under this Mac's home `home`: the first of
+-- `aliases` it lies in names where, else the same place (only the user name changes). Nil for a
+-- path outside a home. `..` is worked out first, so it cannot climb out of a folder or a home.
+function paths.to_local(p: string, home: string, aliases: { Alias }): string?
 	-- The line goes first, so `..:1` is a `..` like any other, and comes back on the result.
 	local base, suffix = paths.split_line(p)
 	local rest: string?
-	if base:sub(1, 2) == "~/" then
-		local n = paths.normalize(base:sub(2))
+	if base == "~" or base:sub(1, 2) == "~/" then
+		local n = paths.normalize("/" .. base:sub(2))
 		rest = if n then n:sub(2) else nil
 	elseif base:sub(1, 1) == "/" then
 		local n = paths.normalize(base)
-		rest = if n then n:match("^/Users/[^/]+/(.*)$") or n:match("^/home/[^/]+/(.*)$") else nil
+		local user, tail
+		if n then
+			user, tail = n:match("^/Users/([^/]+)/?(.*)$")
+		end
+		if user then
+			-- `/Users/Shared` is no one's home; macOS matches its name in any case.
+			rest = if user:lower() == "shared" then nil else tail
+		elseif n then
+			rest = n:match("^/home/[^/]+/?(.*)$")
+		end
 	end
 	if not rest then
 		return nil
 	end
-	for _, s in synced do
+	for _, s in aliases do
 		local folder = s.remote:gsub("/+$", "")
 		local here = s.here:gsub("/+$", "")
 		if folder ~= "" and here ~= "" and (rest == folder or rest:sub(1, #folder + 1) == folder .. "/") then
 			return home .. "/" .. here .. rest:sub(#folder + 1) .. suffix
 		end
 	end
-	return nil
+	return (if rest == "" then home else home .. "/" .. rest) .. suffix
 end
 
 return paths

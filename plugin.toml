@@ -1,7 +1,7 @@
 schema = 1
 id = "open-external"
 name = "Open External"
-version = "0.2.0"
+version = "0.3.0"
 description = "⌘-click on a link opens it outside Tern: a web page in the default browser, a folder in QSpace Pro, a file in its default app or at its line in VS Code, also from remote panes."
 icon = "link"
 window = "window.luau"

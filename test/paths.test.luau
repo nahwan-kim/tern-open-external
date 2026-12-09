@@ -10,8 +10,7 @@ local function eq(name: string, got: any, want: any)
 	end
 end
 
-local SYNCED: { paths.Synced } = {
-	{ remote = "projects/", here = "projects/" },
+local ALIASES: { paths.Alias } = {
 	{ remote = "second-brain/", here = "Documents/second-brain/" },
 }
 local HOME = "/Users/hwan"
@@ -40,33 +39,47 @@ eq("home of linux", paths.home_of("/home/lab/.local"), "/home/lab")
 eq("no home", paths.home_of("/tmp/x"), nil)
 
 -- to_local
-eq("lab project", paths.to_local("/Users/lab/projects/toy/a.ts:3", HOME, SYNCED), "/Users/hwan/projects/toy/a.ts:3")
-eq("tilde project", paths.to_local("~/projects/toy/", HOME, SYNCED), "/Users/hwan/projects/toy/")
-eq("projects folder itself", paths.to_local("/Users/lab/projects", HOME, SYNCED), "/Users/hwan/projects")
-eq("second brain", paths.to_local("/Users/lab/second-brain/index.md", HOME, SYNCED), "/Users/hwan/Documents/second-brain/index.md")
-eq("unsynced dotfile", paths.to_local("/Users/lab/.zshrc", HOME, SYNCED), nil)
-eq("prefix only", paths.to_local("/Users/lab/projects-old/a", HOME, SYNCED), nil)
-eq("outside home", paths.to_local("/tmp/projects/a", HOME, SYNCED), nil)
+eq("lab project", paths.to_local("/Users/lab/projects/toy/a.ts:3", HOME, ALIASES), "/Users/hwan/projects/toy/a.ts:3")
+eq("tilde project", paths.to_local("~/projects/toy/", HOME, ALIASES), "/Users/hwan/projects/toy/")
+eq("projects folder itself", paths.to_local("/Users/lab/projects", HOME, ALIASES), "/Users/hwan/projects")
+eq("second brain", paths.to_local("/Users/lab/second-brain/index.md", HOME, ALIASES), "/Users/hwan/Documents/second-brain/index.md")
+eq("any home path keeps its place", paths.to_local("/Users/lab/.omp/agent/AGENTS.md", HOME, ALIASES), "/Users/hwan/.omp/agent/AGENTS.md")
+eq("linux home", paths.to_local("/home/lab/notes.md:2", HOME, ALIASES), "/Users/hwan/notes.md:2")
+eq("home itself", paths.to_local("/Users/lab", HOME, ALIASES), "/Users/hwan")
+eq("home itself with slash", paths.to_local("/Users/lab/", HOME, ALIASES), "/Users/hwan")
+eq("tilde alone", paths.to_local("~/", HOME, ALIASES), "/Users/hwan")
+eq("alias keeps its boundary", paths.to_local("/Users/lab/second-brain-old/a", HOME, ALIASES), "/Users/hwan/second-brain-old/a")
+eq("outside home", paths.to_local("/tmp/projects/a", HOME, ALIASES), nil)
+eq("shared folder is no home", paths.to_local("/Users/Shared/a", HOME, ALIASES), nil)
+eq("shared folder itself", paths.to_local("/Users/Shared", HOME, ALIASES), nil)
+eq("a user named like it", paths.to_local("/Users/Sharedx/a", HOME, ALIASES), "/Users/hwan/a")
+eq("shared folder in another case", paths.to_local("/Users/shared/a", HOME, ALIASES), nil)
+eq("shared folder in capitals", paths.to_local("/Users/SHARED", HOME, ALIASES), nil)
+eq("bare tilde", paths.to_local("~", HOME, ALIASES), "/Users/hwan")
+eq("bare tilde with a line", paths.to_local("~:3", HOME, ALIASES), "/Users/hwan:3")
+eq("tilde user is not a home", paths.to_local("~lab/a", HOME, ALIASES), nil)
 
--- `..` is worked out before matching: it cannot climb out of a synced folder or a home.
-eq("dotdot out of projects", paths.to_local("/Users/lab/projects/toy/../../.zshrc", HOME, SYNCED), nil)
-eq("dotdot in tilde", paths.to_local("~/projects/../../../System/x.app", HOME, SYNCED), nil)
-eq("dotdot as user name", paths.to_local("/Users/../projects/a.ts", HOME, SYNCED), nil)
-eq("dotdot across synced folders",
-	paths.to_local("/Users/lab/second-brain/notes/../../projects/toy/a.ts", HOME, SYNCED),
+-- `..` is worked out before matching: it cannot climb out of an alias or a home.
+eq("dotdot out of a folder", paths.to_local("/Users/lab/projects/toy/../../.zshrc", HOME, ALIASES), "/Users/hwan/.zshrc")
+eq("dotdot out of the home", paths.to_local("/Users/lab/../../etc/passwd", HOME, ALIASES), nil)
+eq("dotdot in tilde", paths.to_local("~/projects/../../../System/x.app", HOME, ALIASES), nil)
+eq("dotdot as user name", paths.to_local("/Users/../projects/a.ts", HOME, ALIASES), nil)
+eq("dotdot across an alias",
+	paths.to_local("/Users/lab/second-brain/notes/../../projects/toy/a.ts", HOME, ALIASES),
 	"/Users/hwan/projects/toy/a.ts")
-eq("dotdot with a line", paths.to_local("/Users/lab/projects/..:1", HOME, SYNCED), nil)
-eq("dotdot with line and col in tilde", paths.to_local("~/projects/..:1:2", HOME, SYNCED), nil)
+eq("dotdot out of an alias", paths.to_local("/Users/lab/second-brain/../x.md", HOME, ALIASES), "/Users/hwan/x.md")
+eq("dotdot with a line", paths.to_local("/Users/lab/projects/..:1", HOME, ALIASES), "/Users/hwan:1")
+eq("dotdot with line and col in tilde", paths.to_local("~/projects/../..:1:2", HOME, ALIASES), nil)
 eq("dotdot inside with a line",
-	paths.to_local("/Users/lab/projects/a/../b.ts:3:4", HOME, SYNCED),
+	paths.to_local("/Users/lab/projects/a/../b.ts:3:4", HOME, ALIASES),
 	"/Users/hwan/projects/b.ts:3:4")
-eq("dot and double slash", paths.to_local("/Users/lab/./projects//toy/a.ts", HOME, SYNCED), "/Users/hwan/projects/toy/a.ts")
-eq("synced without trailing slash",
+eq("dot and double slash", paths.to_local("/Users/lab/./projects//toy/a.ts", HOME, ALIASES), "/Users/hwan/projects/toy/a.ts")
+eq("alias without trailing slash",
 	paths.to_local("/Users/lab/notes/a.md", HOME, { { remote = "notes", here = "Documents/notes" } }),
 	"/Users/hwan/Documents/notes/a.md")
-eq("synced without slash keeps its boundary",
+eq("alias without slash keeps its boundary",
 	paths.to_local("/Users/lab/notes-old/a.md", HOME, { { remote = "notes", here = "Documents/notes" } }),
-	nil)
+	"/Users/hwan/notes-old/a.md")
 
 -- normalize
 eq("normalize", paths.normalize("/a/./b//c/../d/"), "/a/b/d/")

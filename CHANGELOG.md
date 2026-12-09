@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-10
+
+### Changed
+- a file or folder link under a remote pane's home opens the same path under this Mac's home, not only in `~/projects` and `~/second-brain`; `ALIASES` (was `SYNCED`) now only lists folders that lie elsewhere here (`~/second-brain` as `~/Documents/second-brain`)
+
 ## [0.2.0] - 2026-12-09
 
 ### Features
