@@ -1,49 +1,65 @@
 # Open External for Tern
 
-A [Tern](https://stencil.so/tern) plugin: ⌘-click a link in an agent's transcript (omp's file and `폴더 열기`
-links, web links) to open it outside Tern.
+**⌘-click** a link in a [Tern](https://stencil.so/tern) agent transcript to open it in a Mac app. Plain clicks still open links the way Tern normally does.
 
-| Click | Opens |
-| --- | --- |
-| ⌘ on a web link (`http`, `https`) | the page in the default browser |
-| ⌘ on a folder link | the folder in QSpace Pro, or in Finder on a Mac without QSpace Pro |
-| ⌘ on a file link | the file in its default app; a type no app claims (`.luau`) in the default text editor |
-| ⌘ on a file link with a line (`app.ts:42`, `app.ts:42:7`) | the file in VS Code at that line (`code -g`), or in its default app on a Mac without `code` |
-| plain click, or any other modifier | Tern's own handling, unchanged |
+<img src="images/links.png" width="360" alt="Example transcript with three links: Project page, Source folder and app.ts:42">
 
-A missing path shows a "파일을 찾지 못했어요" toast.
-
-**Links in remote panes.** A file or folder link under the home of a pane on a remote host opens the same path
-under this Mac's home: `/Users/lab/projects/a.ts` opens `/Users/hwan/projects/a.ts`. `ALIASES` at the top of
-`window.luau` lists folders that lie elsewhere here (the other host's `~/second-brain` is this Mac's
-`~/Documents/second-brain`). A path outside the home, or one with nothing here, keeps Tern's handling, which opens
-the remote file in Tern.
+With `⌘` held down, these links open a browser, a file manager and an editor, respectively.
 
 ## Install
 
 ```sh
 tern plugin install github.com/nahwan-kim/tern-open-external
-# or, from a clone: tern plugin link .
 ```
 
-To use Finder or another app for folders, change `FOLDER_APP` at the top of `window.luau`; for another line-aware
-editor, `LINE_EDITOR`; for folders that lie elsewhere on this Mac, `ALIASES`. Then run `tern plugin reload open-external`.
+If you already cloned the repository, run `tern plugin link .` from its root **instead**.
 
-## Limits
+Install on the **Mac displaying the window**. A remote host does not need this plugin. The plugin uses macOS `open`.
 
-- **Why not ⌘⇧:** Tern's ⇧-click extends the text selection on mouse-down, before any plugin sees the click, and
-  plugins cannot clear that selection.
-- **Other schemes:** `tern-<plugin>:`, `mailto:` and other non-http URLs keep Tern's handling.
-- **Agent transcripts only:** links in omp surfaces reach `tern.route.link` with the modifiers. In a plain terminal
-  grid, a simulated ⌘⌥-click on an OSC 8 link did not reach the route.
-- **Bare paths:** paths Tern detects in output by itself arrive at `route.open` without the modifiers, so they keep
-  Tern's handling.
-- **Remote panes:** only paths under a home directory map to this Mac (`/Users/NAME/…`, `/home/NAME/…`, `~/…`),
-  dotfiles included: a remote `~/.zshrc` link opens this Mac's `~/.zshrc`. System files and `/Users/Shared` keep
-  Tern's handling.
-- macOS only (`open`).
+## First use
 
-## Develop
+In an agent reply, hold `⌘` and click a web link. Try a link to an existing local file next. Use actual links, not plain text that happens to look like a path.
+
+## What opens
+
+| Action | Result |
+| --- | --- |
+| `⌘`-click web link (`http`, `https`) | Opens the URL in your default browser |
+| `⌘`-click folder link | Opens the folder in QSpace Pro, or in Finder if QSpace Pro is not installed |
+| `⌘`-click file link | Opens the file in its default app; file types claimed by no app (such as `.luau`) open in the default text editor |
+| `⌘`-click file link with line (`app.ts:42`, `app.ts:42:7`) | Opens the file at that line via `/usr/local/bin/code -g`, falling back to the file's default app if `/usr/local/bin/code` is not present |
+| Plain click or any other modifier | Tern's own handling, unchanged |
+
+A missing **local** path shows a `파일을 찾지 못했어요` notification. The editor lookup uses the exact path above, not `$PATH`.
+
+## Remote panes
+
+For a link to `/home/dev/projects/site/app.ts` on another machine, the plugin looks for `~/projects/site/app.ts` on the viewing Mac. The plugin **does not sync files**. If a local copy exists, you open that copy, even if its contents differ.
+
+- Paths under `/Users/NAME/`, `/home/NAME/` and `~/` can map locally, including dotfiles such as `~/.zshrc`.
+- System paths, `/Users/Shared` and remote paths with no local counterpart stay with Tern.
+
+## Optional settings
+
+If you need different defaults, use a linked clone. Change the constants at the top of [window.luau](window.luau), then run `tern plugin reload open-external`.
+
+- `FOLDER_APP` chooses the file manager. Set it to `"Finder"` to prefer Finder.
+- `LINE_EDITOR` is the absolute path of an editor CLI that accepts `-g file:line:column`.
+- `ALIASES` maps different folder layouts. For example, the following entry maps remote `~/notes/` to local `~/Documents/notes/`:
+
+```lua
+{ remote = "notes/", here = "Documents/notes/" },
+```
+
+## Limitations
+
+- Agent transcript links pass modifier keys to `tern.route.link`. Plain terminal OSC 8 links may not. Automatically detected paths reach `route.open` without modifiers.
+- `mailto:`, `tern-<plugin>:` and other non-web schemes keep Tern's behavior.
+- Adding `⇧` extends the text selection before plugins see the click, so use `⌘` alone.
+
+## Development
+
+**Type-checking on Tern 0.9.56:** `tern plugin types .` can emit two definitions of `PaneEvent`. If `luau-lsp` reports a redefinition followed by unknown globals, check with `grep -n '^export type PaneEvent' tern.d.luau`. Use a compatible, previously generated definition file or regenerate it with a Tern build that fixes the duplicate. This affects static analysis, not plugin installation.
 
 ```sh
 luau test/paths.test.luau
@@ -52,4 +68,4 @@ tern plugin types . && luau-lsp analyze --definitions=tern.d.luau --platform=sta
 
 ## License
 
-MIT
+[MIT](LICENSE)
